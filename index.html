@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GTA Bahia Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10131b;color:#f4f6fb;font:15px system-ui,sans-serif}
+header{padding:16px;background:#171d29;border-bottom:1px solid #30394a}h1{font-size:21px;margin:0}header p{margin:5px 0 0;color:#aeb8c9}
+main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(270px,1fr);gap:14px;padding:14px;max-width:1100px;margin:auto}
+#stage{height: min(68vh,620px);min-height:380px;background:radial-gradient(ellipse at 50% 35%,#303c52,#151a25 70%);border:1px solid #39465b;border-radius:16px;overflow:hidden;position:relative}
+canvas{display:block;width:100%;height:100%}.panel{background:#1a202c;border:1px solid #30394a;border-radius:16px;padding:15px}
+label{display:block;margin:12px 0 5px;color:#c9d2e1}input,select,button{width:100%;padding:11px;border-radius:10px;border:1px solid #46536a;background:#111722;color:#fff;font:inherit}
+button{background:#7556d8;border:0;font-weight:700;margin-top:10px}button.secondary{background:#303b50}small,.note{color:#aeb8c9;line-height:1.45}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:720px){main{grid-template-columns:1fr}#stage{height:52vh;min-height:330px}}
+</style>
+</head>
+<body>
+<header><h1>GTA Bahia Studio</h1><p>Montador de personagem 3D — versão inicial para celular</p></header>
+<main>
+<section id="stage" aria-label="Visualização 3D do personagem"></section>
+<section class="panel">
+<h2 style="margin:0 0 5px">Personalizar personagem</h2>
+<p class="note">Arraste a área 3D para girar e use os controles para mudar as cores.</p>
+<label for="skin">Tom de pele</label><select id="skin"><option value="#9b6547">Moreno</option><option value="#e0ae83">Claro</option><option value="#6d422f">Escuro</option><option value="#bd8665">Médio</option></select>
+<label for="shirt">Camisa / moletom</label><input id="shirt" type="color" value="#252b38">
+<label for="pants">Calça</label><input id="pants" type="color" value="#202b43">
+<label for="shoes">Tênis</label><input id="shoes" type="color" value="#eeeeee">
+<label for="hair">Cabelo</label><input id="hair" type="color" value="#171717">
+<div class="actions"><button id="random" class="secondary">Aleatorizar</button><button id="reset" class="secondary">Restaurar</button></div>
+<button id="export">Exportar personagem em GLB</button>
+<p id="status" class="note" role="status">Pronto para personalizar.</p>
+<p class="note"><b>Importante:</b> esta é uma base geométrica simples para prototipagem. Ainda não possui esqueleto, animações ou acabamento realista. A exportação disponível nesta versão é GLB.</p>
+</section>
+</main>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import { GLTFExporter } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/exporters/GLTFExporter.js';
+const host=document.querySelector('#stage');
+const scene=new THREE.Scene();scene.background=new THREE.Color('#171d29');
+const camera=new THREE.PerspectiveCamera(35,1,.1,100);camera.position.set(4,3.1,6);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;host.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,1.45,0);controls.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xffffff,0x526078,2));
+const key=new THREE.DirectionalLight(0xffffff,2.5);key.position.set(4,7,5);scene.add(key);
+const fill=new THREE.DirectionalLight(0x9db8ff,1);fill.position.set(-4,3,-4);scene.add(fill);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(3,64),new THREE.MeshStandardMaterial({color:0x293448,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;scene.add(floor);
+const grid=new THREE.GridHelper(6,24,0x61718d,0x39465b);grid.position.y=-.025;scene.add(grid);
+const model=new THREE.Group();scene.add(model);
+const mats={};
+function mat(name,color,roughness=.8){mats[name]=new THREE.MeshStandardMaterial({color,roughness});return mats[name]}
+const skin=mat('skin','#9b6547'),shirt=mat('shirt','#252b38'),pants=mat('pants','#202b43'),shoes=mat('shoes','#eeeeee'),hair=mat('hair','#171717'),dark=mat('dark','#242424');
+function part(geo,material,x,y,z,group=model){const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;group.add(m);return m}
+function box(w,h,d,material,x,y,z){return part(new THREE.BoxGeometry(w,h,d),material,x,y,z)}
+function limb(radiusTop,radiusBottom,height,material,x,y,z){return part(new THREE.CylinderGeometry(radiusTop,radiusBottom,height,12),material,x,y,z)}
+// Pernas e tênis
+box(.29,.82,.34,pants,-.19,.53,0);box(.29,.82,.34,pants,.19,.53,0);
+box(.31,.17,.48,shoes,-.19,.075,.07);box(.31,.17,.48,shoes,.19,.075,.07);
+// Tronco e braços
+box(.78,.88,.38,shirt,0,1.42,0);
+limb(.13,.16,.78,shirt,-.51,1.42,0).rotation.z=-.10;
+limb(.13,.16,.78,shirt,.51,1.42,0).rotation.z=.10;
+limb(.095,.12,.27,skin,-.55,.91,0);limb(.095,.12,.27,skin,.55,.91,0);
+// Pescoço e cabeça
+part(new THREE.CylinderGeometry(.105,.12,.18,16),skin,0,1.94,0);
+part(new THREE.SphereGeometry(.27,24,20),skin,0,2.25,0);
+part(new THREE.SphereGeometry(.275,24,16,0,Math.PI*2,0,Math.PI*.52),hair,0,2.31,-.015);
+// Cabelo lateral simples
+part(new THREE.SphereGeometry(.278,20,12,0,Math.PI*2,Math.PI*.48,Math.PI*.42),hair,0,2.27,0);
+const eyeMat=mat('eyes','#171717');box(.035,.025,.018,eyeMat,-.095,2.27,.246);box(.035,.025,.018,eyeMat,.095,2.27,.246);
+function resize(){const w=host.clientWidth,h=host.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(host);resize();
+function setColor(id,name){mats[name].color.set(document.getElementById(id).value)}
+for(const [id,name] of [['skin','skin'],['shirt','shirt'],['pants','pants'],['shoes','shoes'],['hair','hair']])document.getElementById(id).addEventListener('input',()=>setColor(id,name));
+document.getElementById('random').onclick=()=>{for(const id of ['skin','shirt','pants','shoes','hair']){const c='#'+Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0');document.getElementById(id).value=c;setColor(id,id)}};
+document.getElementById('reset').onclick=()=>{const v={skin:'#9b6547',shirt:'#252b38',pants:'#202b43',shoes:'#eeeeee',hair:'#171717'};for(const id in v){document.getElementById(id).value=v[id];setColor(id,id)}};
+document.getElementById('export').onclick=()=>{const status=document.getElementById('status');status.textContent='Preparando arquivo GLB...';new GLTFExporter().parse(model,result=>{const blob=new Blob([result],{type:'model/gltf-binary'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='personagem-gta-bahia.glb';a.click();URL.revokeObjectURL(url);status.textContent='Exportação concluída. Confira a pasta Downloads do celular.'},err=>{status.textContent='Não foi possível exportar: '+err},{binary:true});};
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+</script>
+</body></html>
